@@ -141,10 +141,14 @@ class TestCountFallback:
     """TikToken 回退路径测试"""
 
     def test_unknown_model_fallback(self):
-        """不存在的模型应给出错误而非崩溃"""
-        ct = TokenCounter(cache_dir="/tmp/cache")
-        entry = ModelEntry(name="nonexistent-model")
-        results = ct.count_all([entry], "hello")
-        assert len(results) == 1
-        assert results[0].error != "OK"
-        assert results[0].token_count == 0
+        """不存在的模型应给出错误而非崩溃（mock 网络请求避免卡顿）"""
+        from unittest.mock import patch
+
+        with patch("token_counter.counter.download_file_with_retry") as mock_dl:
+            mock_dl.side_effect = RuntimeError("连接超时")
+            ct = TokenCounter(cache_dir="/tmp/cache")
+            entry = ModelEntry(name="nonexistent-model")
+            results = ct.count_all([entry], "hello")
+            assert len(results) == 1
+            assert results[0].error != "OK"
+            assert results[0].token_count == 0
