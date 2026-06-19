@@ -86,7 +86,7 @@ def download_file(url: str, dest: str, proxy: str | None = None) -> None:
                 f.write(resp.read())
     except urllib.error.HTTPError as e:
         msg = {
-            401: "HTTP 401 (模型可能不存在或需要登录)",
+            401: "HTTP 401 — 需登录 HuggingFace 并签署模型协议后才能下载，详见 README 离线部署章节",
             403: "HTTP 403 (禁止访问)",
             404: "HTTP 404 (模型可能不存在)",
         }.get(e.code, f"HTTP {e.code}")

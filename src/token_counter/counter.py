@@ -24,6 +24,21 @@ class TokenizerNotFoundError(RuntimeError):
         self.download_id = download_id
 
 
+_HINTS_DIR = Path(__file__).parent / "hints"
+
+def _load_hint(name: str, **kwargs: str) -> str:
+    """从 hints 目录加载提示文件并格式化"""
+    path = _HINTS_DIR / name
+    if not path.exists():
+        return f"[提示文件 {path} 不存在]"
+    with open(path, "r", encoding="utf-8") as f:
+        text = f.read().rstrip("\n")
+    if kwargs:
+        text = text.format(**kwargs)
+    return text
+
+
+
 class TokenCounter:
     """多模型 Token 计数器"""
 
@@ -68,18 +83,40 @@ class TokenCounter:
             # 404 → tokenizer.json 不存在，调用者处理
             if "HTTP 404" in str(e):
                 raise TokenizerNotFoundError(download_id)
+            err_msg = str(e)
+            if "401" in err_msg:
+                hint = _load_hint(
+                    "401.txt",
+                    mid=download_id,
+                    cache=str(cached),
+                )
+            else:
+                hint = _load_hint(
+                    "download_failed.txt",
+                    mid=download_id,
+                    cache=str(cached),
+                )
             raise RuntimeError(
-                f"下载 tokenizer 失败 ({download_id}): {e}\n"
-                f"  🔧 请手动下载 https://huggingface.co/{download_id}/resolve/main/tokenizer.json\n"
-                f"     → 保存到 {cached}"
+                f"下载 tokenizer 失败 ({download_id}): {err_msg}\n{hint}"
             ) from e
         except Exception as e:
             if tmp.exists():
                 tmp.unlink()
+            err_msg = str(e)
+            if "401" in err_msg:
+                hint = _load_hint(
+                    "401.txt",
+                    mid=download_id,
+                    cache=str(cached),
+                )
+            else:
+                hint = _load_hint(
+                    "download_failed.txt",
+                    mid=download_id,
+                    cache=str(cached),
+                )
             raise RuntimeError(
-                f"下载 tokenizer 失败 ({download_id}): {e}\n"
-                f"  🔧 请手动下载 https://huggingface.co/{download_id}/resolve/main/tokenizer.json\n"
-                f"     → 保存到 {cached}"
+                f"下载 tokenizer 失败 ({download_id}): {err_msg}\n{hint}"
             ) from e
 
     # ── 单模型计数 ────────────────────────────────────────
@@ -135,31 +172,33 @@ class TokenCounter:
         except Exception:
             pass
 
-        # 构造离线部署指引
-        safe_id = download_id.replace("/", "--").replace(":", "--")
-        cache_dir_str = str(cached.parent.parent)  # models--xxx/ 的上层
-        hint = (
-            f"无法加载分词器 ({download_id}): {last_err}\n"
-            f"  🔧 如需离线部署，请手动下载对应文件：\n"
-        )
-        # 判断是 TikToken 模型还是标准模型
         err_str = str(last_err)
-        if "tiktoken.model" in err_str or "tokenizer_config.json" in err_str:
-            hint += (
-                f"     ① https://huggingface.co/{download_id}/resolve/main/tiktoken.model\n"
-                f"     ② https://huggingface.co/{download_id}/resolve/main/tokenizer_config.json\n"
-                f"     → 保存到 {cached.parent}/\n"
+
+        hint = f"无法加载分词器 ({download_id}): {last_err}\n"
+
+        if "401" in err_str:
+            hint += _load_hint(
+                "401.txt",
+                mid=download_id,
+                cache=str(cached),
+            )
+        elif "tiktoken.model" in err_str or "tokenizer_config.json" in err_str:
+            hint += _load_hint(
+                "tiktoken.txt",
+                mid=download_id,
+                cache_dir=str(cached.parent),
             )
         else:
-            hint += (
-                f"     https://huggingface.co/{download_id}/resolve/main/tokenizer.json\n"
-                f"     → 保存到 {cached}\n"
+            hint += _load_hint(
+                "offline.txt",
+                mid=download_id,
+                cache=str(cached),
             )
+
         return Result(
             model_name=display_name,
             error=hint,
         )
-
     def _load_cached_tiktoken(
         self, download_id: str, display_name: str, text: str, cached: Path
     ) -> Result:

@@ -1,0 +1,9 @@
+🔑 此模型需要登录 HuggingFace 并签署使用协议后才能下载。
+🔧 解决方案：
+     ① 访问 https://huggingface.co/{mid} → 点 "Agree and access repository"
+     ② 生成 Access Token → https://huggingface.co/settings/tokens
+     ③ 使用 token 下载：
+        wget --header='Authorization: Bearer YOUR_TOKEN' \
+          https://huggingface.co/{mid}/resolve/main/tokenizer.json
+     ④ 保存到 {cache}
+🌐 或使用镜像站（export HF_ENDPOINT=https://hf-mirror.com）绕过登录限制
