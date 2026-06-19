@@ -3,6 +3,7 @@
 from __future__ import annotations
 import argparse
 import sys
+import json
 import os
 from pathlib import Path
 from typing import Optional
@@ -48,9 +49,11 @@ def build_parser() -> argparse.ArgumentParser:
                         help="列出配置文件中的所有模型")
 
     # ── 输出 ──
+    parser.add_argument("--json", action="store_true",
+                        help="输出压缩 JSON 格式（含 error 字段，全局错误捕获）")
     parser.add_argument("--output", "-o", default="table",
                         choices=["table", "json", "csv"],
-                        help="输出格式（默认 table）")
+                        help="输出格式（默认 table，--json 优先）")
     parser.add_argument("--show-tokens", action="store_true",
                         help="显示具体的 token 列表")
     parser.add_argument("--desc", action="store_true",
@@ -152,6 +155,9 @@ def main() -> None:
     # ── 获取输入文本 ──
     input_text = _get_input(args.text, args.file)
     if not input_text:
+        if args.json:
+            _print_json_error("请提供文本（--text, --file 或通过 stdin 输入）")
+            sys.exit(0)
         print("错误: 请提供文本（--text, --file 或通过 stdin 输入）", file=sys.stderr)
         print()
         parser.print_help()
@@ -161,7 +167,6 @@ def main() -> None:
     models: list[ModelEntry] = []
 
     if args.models:
-        # --models 优先
         parts = [p.strip() for p in args.models.split(",") if p.strip()]
         for entry in parts:
             if "@" in entry:
@@ -175,6 +180,9 @@ def main() -> None:
         models = default_models()
 
     if not models:
+        if args.json:
+            _print_json_error("没有指定模型。请使用 --models 参数或编辑配置文件。")
+            sys.exit(0)
         print("错误: 没有指定模型。请使用 --models 参数或编辑配置文件。", file=sys.stderr)
         sys.exit(1)
 
@@ -183,7 +191,11 @@ def main() -> None:
     if args.proxy:
         proxy_list = resolve_proxy_candidates(args.proxy)
 
-    # ── 执行计数 ──
+    # ── 执行计数 + 输出 ──
+    if args.json:
+        _run_json_mode(args, input_text, models, proxy_list, cache_dir)
+        return
+
     ct = TokenCounter(
         cache_dir=str(cache_dir) if args.cache else None,
         proxy_list=proxy_list or None,
@@ -197,10 +209,9 @@ def main() -> None:
     sort_results(results, ascending=ascending, by=args.sort_by or "count")
 
     # ── 输出 ──
-    output_fmt = args.output or "table"
-    if output_fmt == "json":
+    if args.output == "json":
         print_json(results, input_text, args.show_tokens)
-    elif output_fmt == "csv":
+    elif args.output == "csv":
         print_csv(results, args.show_tokens)
     else:
         print_table(results, input_text, args.show_tokens)
@@ -230,3 +241,64 @@ def _get_input(text: str, file: str) -> str:
             pass
 
     return ""
+
+
+def _print_json_compact(results: list, input_text: str) -> None:
+    """输出压缩 JSON（--json 模式，全局错误捕获）"""
+    stats = compute_stats(results)
+    models_data: list[dict] = []
+    for r in results:
+        d: dict = {"name": r.model_name, "tokens": r.token_count}
+        if r.error:
+            d["error"] = r.error
+        else:
+            d["error"] = "OK"
+        models_data.append(d)
+
+    output = {
+        "text": input_text,
+        "models": models_data,
+        "stats": {
+            "min": stats.min_count,
+            "max": stats.max_count,
+            "avg": round(stats.avg_count, 1) if stats.total_models > 0 else 0,
+            "total": stats.total_models,
+        },
+        "error": "OK",
+    }
+    print(json.dumps(output, separators=(",", ":"), ensure_ascii=False))
+
+
+def _print_json_error(msg: str) -> None:
+    """输出错误 JSON（--json 模式）"""
+    output = {
+        "models": [],
+        "stats": {"min": 0, "max": 0, "avg": 0, "total": 0},
+        "error": msg,
+    }
+    print(json.dumps(output, separators=(",", ":"), ensure_ascii=False))
+
+
+def _run_json_mode(
+    args: argparse.Namespace,
+    input_text: str,
+    models: list,
+    proxy_list: list[str],
+    cache_dir: str,
+) -> None:
+    """--json 模式：全局错误捕获，输出压缩 JSON"""
+    try:
+        ct = TokenCounter(
+            cache_dir=str(cache_dir) if args.cache else None,
+            proxy_list=proxy_list or None,
+            jobs=args.jobs or 1,
+        )
+
+        results = ct.count_all(models, input_text)
+
+        ascending = not args.desc
+        sort_results(results, ascending=ascending, by=args.sort_by or "count")
+
+        _print_json_compact(results, input_text)
+    except Exception as e:
+        _print_json_error(str(e))
