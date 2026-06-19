@@ -63,12 +63,12 @@ class TokenCounter:
 
         cached.parent.mkdir(parents=True, exist_ok=True)
         url = f"{get_endpoint()}/{download_id}/resolve/main/tokenizer.json"
-        print(f"正在下载 {entry.name} 的 tokenizer...", file=sys.stderr)
         tmp = cached.with_suffix(".tmp")
 
         try:
             download_file_with_retry(url, str(tmp), self.proxy_list)
             tmp.rename(cached)
+            print(f"正在下载 {entry.name} 的 tokenizer...", file=sys.stderr)
             print(f"  -> 已缓存到 {cached}", file=sys.stderr)
             return str(cached)
         except RuntimeError as e:
@@ -257,17 +257,31 @@ class TokenCounter:
         from tiktoken.load import load_tiktoken_bpe
         import json
 
-        print(f"  -> 检测到 TikToken 格式，下载 tiktoken.model...", file=sys.stderr)
+        print(f"正在下载 {display_name} 的 tiktoken.model...", file=sys.stderr)
 
         # 下载 tiktoken.model
         tiktoken_url = f"{get_endpoint()}/{download_id}/resolve/main/tiktoken.model"
         model_file = cached.parent / "tiktoken.model"
-        download_file_with_retry(tiktoken_url, str(model_file), self.proxy_list)
+        try:
+            download_file_with_retry(tiktoken_url, str(model_file), self.proxy_list)
+        except Exception:
+            # 下载失败时清理不完整文件
+            if model_file.exists():
+                model_file.unlink()
+            raise
 
         # 下载 tokenizer_config.json
         config_url = f"{get_endpoint()}/{download_id}/resolve/main/tokenizer_config.json"
         config_file = cached.parent / "tokenizer_config.json"
-        download_file_with_retry(config_url, str(config_file), self.proxy_list)
+        try:
+            download_file_with_retry(config_url, str(config_file), self.proxy_list)
+        except Exception:
+            # 下载失败时清理两个文件（tiktoken.model 可能已下载）
+            if model_file.exists():
+                model_file.unlink()
+            if config_file.exists():
+                config_file.unlink()
+            raise
 
         # 加载 BPE 模型
         mergeable_ranks = load_tiktoken_bpe(str(model_file))

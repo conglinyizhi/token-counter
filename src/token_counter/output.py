@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 import json
+import os
 import sys
 from typing import Optional
 from rich.text import Text
@@ -142,22 +143,45 @@ def _truncate(s: str, max_len: int) -> str:
 
 # ── 多文件模式 ──────────────────────────────────────────────
 
+def _shorten_paths(paths: list[str]) -> list[str]:
+    """缩短文件路径：去掉最长公共前缀，只显示差异部分"""
+    if len(paths) <= 1:
+        return [os.path.basename(p) for p in paths]
+    try:
+        common = os.path.commonpath(paths)
+        # 去掉公共前缀
+        short = []
+        for p in paths:
+            rel = os.path.relpath(p, common)
+            # 如果 rel 以 .. 开头，说明 common 不是真正的公共前缀，回退到 basename
+            if rel.startswith(".."):
+                short.append(os.path.basename(p))
+            else:
+                short.append(rel)
+        return short
+    except ValueError:
+        return [os.path.basename(p) for p in paths]
+
+
 def print_file_matrix(
     file_results: dict[str, list[Result]],
     file_order: list[str],
     no_color: bool = False,
 ) -> None:
-    """多文件矩阵表格：模型 × 文件"""
+    """多文件矩阵表格：模型 × 文件（单元格级标色）"""
     from rich.console import Console
     from rich.table import Table
 
     console = Console(no_color=no_color)
 
-    # 提取模型名（所有文件共用同一组模型）
+    # 缩短文件名
+    short_names = _shorten_paths(file_order)
+    name_map = dict(zip(file_order, short_names))
+
+    # 提取模型名
     first_results = file_results[file_order[0]] if file_order else []
     model_names = [r.model_name for r in first_results]
 
-    # 统计信息
     total_models = len(model_names)
     total_files = len(file_order)
     console.print(f"多文件对比: {total_files} 个文件 × {total_models} 个模型\n")
@@ -167,34 +191,58 @@ def print_file_matrix(
     table.add_column("模型", min_width=20)
 
     for fname in file_order:
-        short = _truncate(fname, 30)
-        table.add_column(short, justify="right", min_width=8)
+        table.add_column(name_map[fname], justify="right", min_width=8)
 
-    # 添加"极差"列（最大值 - 最小值）
-    if total_files > 1:
+    has_range = total_files > 1
+    if has_range:
         table.add_column("极差", justify="right", min_width=8)
 
+    # 逐行填充，单元格级标色
     for midx, mname in enumerate(model_names):
-        row = [mname]
+        cells: list[str] = [mname]
         values: list[int] = []
+
+        # 先收集所有数值
         for fname in file_order:
             results = file_results[fname]
             r = results[midx] if midx < len(results) else None
             if r and not r.error:
                 values.append(r.token_count)
-                row.append(str(r.token_count))
-            elif r and r.error:
-                row.append("[red]ERR[/red]")
             else:
-                row.append("-")
+                values.append(-1)  # 无效标记
 
-        if total_files > 1 and values:
-            rng = max(values) - min(values)
-            row.append(str(rng))
-        elif total_files > 1:
-            row.append("-")
+        valid = [v for v in values if v >= 0]
+        row_min = min(valid) if valid else None
+        row_max = max(valid) if valid else None
 
-        table.add_row(*row)
+        for idx, fname in enumerate(file_order):
+            results = file_results[fname]
+            r = results[midx] if midx < len(results) else None
+            if r and not r.error:
+                val = r.token_count
+                if no_color:
+                    cells.append(str(val))
+                elif row_min == row_max:
+                    cells.append(str(val))
+                elif val == row_min:
+                    cells.append(f"[green]{val}[/green]")
+                elif val == row_max:
+                    cells.append(f"[red]{val}[/red]")
+                else:
+                    cells.append(str(val))
+            elif r and r.error:
+                cells.append("[red]ERR[/red]")
+            else:
+                cells.append("-")
+
+        if has_range:
+            if valid:
+                rng = max(valid) - min(valid)
+                cells.append(str(rng))
+            else:
+                cells.append("-")
+
+        table.add_row(*cells)
 
     console.print(table)
 
