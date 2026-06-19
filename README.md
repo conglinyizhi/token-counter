@@ -231,6 +231,7 @@ JSON 格式，支持 `name`/`hf_id`/`local_path` 三个字段：
 | `--server-json` | | 服务端 JSON 输出（压缩、含 error 字段、全局错误捕获） |
 | `--proxy` | | HTTP 代理（支持端口缩写 `7890`） |
 | `--jobs` | | 并发数（默认 1） |
+| `--no-color` | | 禁用彩色输出（纯文本表格） |
 | `--show-tokens` | | 显示具体 token 列表 |
 | `--desc` | | 降序排列 |
 | `--sort-by` | | 排序字段: `count` / `name` |

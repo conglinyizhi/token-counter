@@ -56,6 +56,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--output", "-o", default="table",
                         choices=["table", "json", "csv"],
                         help="输出格式（默认 table，--json 优先）")
+    parser.add_argument("--no-color", action="store_true",
+                        help="禁用彩色输出（纯文本表格）")
     parser.add_argument("--show-tokens", action="store_true",
                         help="显示具体的 token 列表")
     parser.add_argument("--desc", action="store_true",
@@ -226,7 +228,7 @@ def main() -> None:
     elif args.output == "csv":
         print_csv(results, args.show_tokens)
     else:
-        print_table(results, input_text, args.show_tokens)
+        print_table(results, input_text, args.show_tokens, no_color=args.no_color)
 
     # ── 检查错误 ──
     if any(r.error for r in results):

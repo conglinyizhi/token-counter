@@ -13,12 +13,13 @@ def print_table(
     results: list[Result],
     input_text: str,
     show_tokens: bool = False,
+    no_color: bool = False,
 ) -> None:
     """以表格形式输出结果（含排名、统计、差异列）"""
     from rich.console import Console
     from rich.table import Table
 
-    console = Console()
+    console = Console(no_color=no_color)
 
     # ── 摘要 ──
     input_label = _truncate(input_text, 60)
