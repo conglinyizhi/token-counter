@@ -467,13 +467,15 @@ class TokenCounter:
 def sort_results(results: list[Result], ascending: bool = True, by: str = "count"):
     """排序（就地）"""
     def key_func(r: Result):
-        if r.error:
+        has_err = r.error and r.error != "OK"
+        if has_err:
             return (1, 0) if ascending else (-1, 0)
         return (0, r.token_count) if ascending else (0, -r.token_count)
 
     if by == "name":
         def key_func(r: Result):
-            if r.error:
+            has_err = r.error and r.error != "OK"
+            if has_err:
                 return (1, "") if ascending else (-1, "")
             return (0, r.model_name) if ascending else (0, r.model_name)
 
@@ -486,7 +488,7 @@ def compute_stats(results: list[Result]) -> Stats:
     total = 0
     count = 0
     for r in results:
-        if r.error:
+        if r.error and r.error != "OK":
             stats.error_count += 1
             continue
         if count == 0 or r.token_count < stats.min_count:

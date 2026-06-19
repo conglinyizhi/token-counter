@@ -29,3 +29,8 @@ packages = ["src/token_counter"]
 include = [
     "/src/token_counter/i18n/*.toml",
 ]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
