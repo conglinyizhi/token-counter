@@ -227,6 +227,7 @@ JSON 格式，支持 `name`/`hf_id`/`local_path` 三个字段：
 | `--models` | `-m` | 逗号分隔模型列表（支持 `name@path`） |
 | `--config` | `-c` | 配置文件路径（默认 `config.json`） |
 | `--output` | `-o` | 输出格式: `table` / `json` / `csv` |
+| `--server-json` | | 服务端 JSON 输出（压缩、含 error 字段、全局错误捕获） |
 | `--proxy` | | HTTP 代理（支持端口缩写 `7890`） |
 | `--jobs` | | 并发数（默认 1） |
 | `--show-tokens` | | 显示具体 token 列表 |
