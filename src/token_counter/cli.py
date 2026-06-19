@@ -33,14 +33,20 @@ def build_parser() -> argparse.ArgumentParser:
   token-counter --proxy 7890
   token-counter --backend python
   token-counter --version
+  token-counter --file-ub image.png    # UB 模式：不校验文件类型
+  token-counter --files-ub a.png,b.txt # files UB 模式
         """,
     )
 
     # ── 输入 ──
     parser.add_argument("--text", "-t", default="", help="要计数的文本")
     parser.add_argument("--file", "-f", default="", help="包含文本的文件路径")
+    parser.add_argument("--file-ub", default="",
+                        help="包含文本的文件路径（UB 模式：不校验文件类型，允许任何文件）")
     parser.add_argument("--files", default="",
                         help="逗号分隔的多个文件路径（对比模型在不同文件间的 token 差异）")
+    parser.add_argument("--files-ub", default="",
+                        help="逗号分隔的多个文件路径（UB 模式：不校验文件类型，允许任何文件）")
 
     # ── 模型 ──
     parser.add_argument("--models", "-m", default="",
@@ -192,7 +198,11 @@ def main() -> None:
     # ── 多文件模式 ──
     if args.files:
         file_list = [f.strip() for f in args.files.split(",") if f.strip()]
-        _run_files_mode(args, file_list, models, proxy_list, cache_dir)
+        _run_files_mode(args, file_list, models, proxy_list, cache_dir, ub_mode=False)
+        return
+    if args.files_ub:
+        file_list = [f.strip() for f in args.files_ub.split(",") if f.strip()]
+        _run_files_mode(args, file_list, models, proxy_list, cache_dir, ub_mode=True)
         return
 
     if not models:
@@ -203,7 +213,7 @@ def main() -> None:
         sys.exit(1)
 
     # ── 文件校验 ──
-    if args.file:
+    if args.file and not args.file_ub:
         from .utils import check_not_image
         try:
             check_not_image(args.file)
@@ -215,7 +225,8 @@ def main() -> None:
             sys.exit(1)
 
     # ── 获取输入文本 ──
-    input_text = _get_input(args.text, args.file)
+    input_file = args.file_ub if args.file_ub else args.file
+    input_text = _get_input(args.text, input_file)
     if not input_text:
         if args.server_json:
             _print_json_error("请提供文本（--text, --file 或通过 stdin 输入）")
@@ -354,6 +365,7 @@ def _run_files_mode(
     models: list,
     proxy_list: list[str],
     cache_dir: str,
+    ub_mode: bool = False,
 ) -> None:
     """多文件模式：对比模型在不同文件间的 token 差异"""
     from pathlib import Path
@@ -365,8 +377,9 @@ def _run_files_mode(
     read_errors: list[str] = []
     for fpath in file_list:
         try:
-            from .utils import check_not_image
-            check_not_image(fpath)
+            if not ub_mode:
+                from .utils import check_not_image
+                check_not_image(fpath)
             texts[fpath] = Path(fpath).read_text(encoding="utf-8")
         except Exception as e:
             read_errors.append(f"{fpath}: {e}")
