@@ -225,6 +225,7 @@ JSON 格式，支持 `name`/`hf_id`/`local_path` 三个字段：
 | `--text` | `-t` | 要计数的文本 |
 | `--file` | `-f` | 文本文件路径 |
 | `--models` | `-m` | 逗号分隔模型列表（支持 `name@path`） |
+| `--extra-models` | `-e` | 额外追加的模型（显示 `Ex:` 前缀，不替换默认列表） |
 | `--config` | `-c` | 配置文件路径（默认 `config.json`） |
 | `--output` | `-o` | 输出格式: `table` / `json` / `csv` |
 | `--server-json` | | 服务端 JSON 输出（压缩、含 error 字段、全局错误捕获） |

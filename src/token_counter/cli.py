@@ -43,6 +43,8 @@ def build_parser() -> argparse.ArgumentParser:
     # ── 模型 ──
     parser.add_argument("--models", "-m", default="",
                         help="逗号分隔的模型ID列表（支持 name@/path/to/tokenizer.json）")
+    parser.add_argument("--extra-models", "-e", default="",
+                        help="额外追加的模型（显示 Ex: 前缀，不替换默认列表）")
     parser.add_argument("--config", "-c", default="config.json",
                         help="配置文件路径（默认 config.json）")
     parser.add_argument("--list-models", "-l", action="store_true",
@@ -178,6 +180,16 @@ def main() -> None:
         models = cfg_models
     else:
         models = default_models()
+
+    # ── 追加 extra-models ──
+    if args.extra_models:
+        parts = [p.strip() for p in args.extra_models.split(",") if p.strip()]
+        for entry in parts:
+            if "@" in entry:
+                name, _, local = entry.partition("@")
+                models.append(ModelEntry(name=f"Ex:{name}", local_path=local))
+            else:
+                models.append(ModelEntry(name=f"Ex:{entry}"))
 
     if not models:
         if args.server_json:
