@@ -49,8 +49,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="列出配置文件中的所有模型")
 
     # ── 输出 ──
-    parser.add_argument("--json", action="store_true",
-                        help="输出压缩 JSON 格式（含 error 字段，全局错误捕获）")
+    parser.add_argument("--server-json", action="store_true",
+                        help="服务端友好 JSON 输出（压缩、含 error 字段、全局错误捕获）")
     parser.add_argument("--output", "-o", default="table",
                         choices=["table", "json", "csv"],
                         help="输出格式（默认 table，--json 优先）")
@@ -155,7 +155,7 @@ def main() -> None:
     # ── 获取输入文本 ──
     input_text = _get_input(args.text, args.file)
     if not input_text:
-        if args.json:
+        if args.server_json:
             _print_json_error("请提供文本（--text, --file 或通过 stdin 输入）")
             sys.exit(0)
         print("错误: 请提供文本（--text, --file 或通过 stdin 输入）", file=sys.stderr)
@@ -180,7 +180,7 @@ def main() -> None:
         models = default_models()
 
     if not models:
-        if args.json:
+        if args.server_json:
             _print_json_error("没有指定模型。请使用 --models 参数或编辑配置文件。")
             sys.exit(0)
         print("错误: 没有指定模型。请使用 --models 参数或编辑配置文件。", file=sys.stderr)
@@ -192,7 +192,7 @@ def main() -> None:
         proxy_list = resolve_proxy_candidates(args.proxy)
 
     # ── 执行计数 + 输出 ──
-    if args.json:
+    if args.server_json:
         _run_json_mode(args, input_text, models, proxy_list, cache_dir)
         return
 
