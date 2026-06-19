@@ -111,7 +111,97 @@ export HTTP_PROXY=http://127.0.0.1:7890
 token-counter --text "Hello"
 ```
 
-### 配置文件
+#
+## 离线部署（网络受限环境）
+
+如果当前机器无法访问 `huggingface.co`，可以通过以下方式手动部署模型。
+
+### 方法一：配置 `local_path` 引用本地文件（推荐）
+
+在另一台可联网的机器上下载 `tokenizer.json`，然后通过 SCP/U 盘等方式传输到目标机器。
+
+对于标准格式模型（如 DeepSeek、Qwen、Mistral 等），只需下载一个文件：
+
+```bash
+# 在可联网机器上下载
+wget https://huggingface.co/deepseek-ai/DeepSeek-V3/resolve/main/tokenizer.json
+
+# 传到目标机器后，通过 local_path 指定
+token-counter --text "你好" --models "deepseek-v3@/data/tokenizer.json"
+```
+
+或写入配置文件：
+
+```json
+{
+  "models": [
+    { "name": "deepseek-v3", "local_path": "/data/tokenizer.json" }
+  ]
+}
+```
+
+对于 TikToken 格式模型（如 Kimi 系列），需要下载两个文件：
+
+```bash
+# 下载 tiktoken.model + tokenizer_config.json
+wget https://huggingface.co/moonshotai/Kimi-K2.5/resolve/main/tiktoken.model
+wget https://huggingface.co/moonshotai/Kimi-K2.5/resolve/main/tokenizer_config.json
+
+# 放在同一目录下，然后引用
+token-counter --text "你好" --models "kimi2.5@/data/kimi/tiktoken.model"
+```
+
+### 方法二：放入缓存目录
+
+工具会自动检测缓存目录中的文件，避免重复下载。缓存路径为：
+
+```
+~/.cache/token-counter/models--{safe_id}/tokenizer.json
+```
+
+其中 `safe_id` 是模型 ID 将 `/` 替换为 `--`。
+
+手动放置文件示例：
+
+```bash
+# 1. 创建缓存目录
+mkdir -p ~/.cache/token-counter/models--deepseek-ai--DeepSeek-V3
+
+# 2. 下载 tokenizer.json 并放入
+wget -O ~/.cache/token-counter/models--deepseek-ai--DeepSeek-V3/tokenizer.json \
+  https://huggingface.co/deepseek-ai/DeepSeek-V3/resolve/main/tokenizer.json
+
+# 3. 直接运行（自动命中缓存）
+token-counter --text "Hello"
+```
+
+TikToken 模型缓存目录结构：
+
+```
+~/.cache/token-counter/models--moonshotai--Kimi-K2.5/
+├── tiktoken.model           # 需要手动下载
+└── tokenizer_config.json    # 需要手动下载
+```
+
+### 方法三：使用镜像站
+
+如果只是网络不通但能访问镜像站，设置环境变量即可：
+
+```bash
+export HF_ENDPOINT=https://hf-mirror.com
+token-counter --text "你好"
+```
+
+### 方法四：组合使用代理
+
+```bash
+# 通过代理转发请求
+token-counter --text "Hello" --proxy http://your-proxy:7890
+```
+
+## 配置文件
+
+## 配置文件
 
 JSON 格式，支持 `name`/`hf_id`/`local_path` 三个字段：
 

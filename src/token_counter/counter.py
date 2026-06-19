@@ -68,11 +68,19 @@ class TokenCounter:
             # 404 → tokenizer.json 不存在，调用者处理
             if "HTTP 404" in str(e):
                 raise TokenizerNotFoundError(download_id)
-            raise RuntimeError(f"下载 tokenizer 失败 ({download_id}): {e}") from e
+            raise RuntimeError(
+                f"下载 tokenizer 失败 ({download_id}): {e}\n"
+                f"  🔧 请手动下载 https://huggingface.co/{download_id}/resolve/main/tokenizer.json\n"
+                f"     → 保存到 {cached}"
+            ) from e
         except Exception as e:
             if tmp.exists():
                 tmp.unlink()
-            raise RuntimeError(f"下载 tokenizer 失败 ({download_id}): {e}") from e
+            raise RuntimeError(
+                f"下载 tokenizer 失败 ({download_id}): {e}\n"
+                f"  🔧 请手动下载 https://huggingface.co/{download_id}/resolve/main/tokenizer.json\n"
+                f"     → 保存到 {cached}"
+            ) from e
 
     # ── 单模型计数 ────────────────────────────────────────
 
@@ -127,9 +135,29 @@ class TokenCounter:
         except Exception:
             pass
 
+        # 构造离线部署指引
+        safe_id = download_id.replace("/", "--").replace(":", "--")
+        cache_dir_str = str(cached.parent.parent)  # models--xxx/ 的上层
+        hint = (
+            f"无法加载分词器 ({download_id}): {last_err}\n"
+            f"  🔧 如需离线部署，请手动下载对应文件：\n"
+        )
+        # 判断是 TikToken 模型还是标准模型
+        err_str = str(last_err)
+        if "tiktoken.model" in err_str or "tokenizer_config.json" in err_str:
+            hint += (
+                f"     ① https://huggingface.co/{download_id}/resolve/main/tiktoken.model\n"
+                f"     ② https://huggingface.co/{download_id}/resolve/main/tokenizer_config.json\n"
+                f"     → 保存到 {cached.parent}/\n"
+            )
+        else:
+            hint += (
+                f"     https://huggingface.co/{download_id}/resolve/main/tokenizer.json\n"
+                f"     → 保存到 {cached}\n"
+            )
         return Result(
             model_name=display_name,
-            error=f"无法加载分词器 ({download_id}): {last_err}",
+            error=hint,
         )
 
     def _load_cached_tiktoken(
