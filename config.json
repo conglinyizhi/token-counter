@@ -1,0 +1,40 @@
+{
+  "models": [
+    {
+      "name": "deepseekv4-pro",
+      "hf_id": "deepseek-ai/DeepSeek-V4-Pro"
+    },
+    {
+      "name": "deepseek-v3",
+      "hf_id": "deepseek-ai/DeepSeek-V3"
+    },
+    {
+      "name": "kimiv2.7code",
+      "hf_id": "moonshotai/Kimi-K2.7-Code"
+    },
+    {
+      "name": "kimi2.5",
+      "hf_id": "moonshotai/Kimi-K2.5"
+    },
+    {
+      "name": "GLM5.1",
+      "hf_id": "zai-org/GLM-5.1"
+    },
+    {
+      "name": "GLM5.2",
+      "hf_id": "zai-org/GLM-5.2"
+    },
+    {
+      "name": "mistralai/Mistral-7B-v0.1"
+    },
+    {
+      "name": "microsoft/Phi-3-mini-4k-instruct"
+    },
+    {
+      "name": "t5-base"
+    },
+    {
+      "name": "Qwen/Qwen3.6-35B-A3B"
+    }
+  ]
+}

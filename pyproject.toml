@@ -1,0 +1,28 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "token-counter"
+version = "0.1.0"
+description = "多模型 Token 计数工具 — 计算文本在不同 HuggingFace 分词器下的 token 数量"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+    { name = "token-counter contributors" },
+]
+
+dependencies = [
+    "tokenizers>=0.19,<1",
+    "rich>=13,<14",
+    "tiktoken>=0.13.0",
+]
+
+[project.scripts]
+token-counter = "token_counter.cli:main"
+
+[tool.hatch.build]
+packages = ["src/token_counter"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/token_counter"]

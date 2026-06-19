@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+dist/
+build/
+
+# 虚拟环境
+.venv/
+venv/
+env/
+
+# UV（lock 文件含哈希，提交以确保可复现构建）
+# uv.lock 应提交，此处不忽略
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# 项目本地覆盖配置（用户自定义，不应提交）
+config.local.json
