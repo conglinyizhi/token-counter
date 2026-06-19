@@ -147,3 +147,82 @@ def format_size(n_bytes: int) -> str:
             return f"{n_bytes:.1f} {unit}"
         n_bytes /= 1024
     return f"{n_bytes:.1f} TB"
+
+
+# ── 图片检测 ──────────────────────────────────────────────
+
+_IMAGE_MAGIC: list[tuple[bytes, str]] = [
+    (b"\x89PNG\r\n\x1a\n", "PNG"),
+    (b"\xff\xd8\xff", "JPEG"),
+    (b"GIF87a", "GIF"),
+    (b"GIF89a", "GIF"),
+    (b"BM", "BMP"),
+    (b"\x00\x00\x01\x00", "ICO"),
+    (b"II\x2a\x00", "TIFF"),
+    (b"MM\x00\x2a", "TIFF"),
+]
+
+
+def _check_magic(path) -> str | None:
+    """读取文件头 magic bytes，返回图片格式名或 None"""
+    try:
+        with open(path, "rb") as f:
+            header = f.read(12)
+    except Exception:
+        return None
+
+    for magic, fmt in _IMAGE_MAGIC:
+        if header.startswith(magic):
+            return fmt
+
+    # WebP: RIFF + 4 bytes + WEBP
+    if header.startswith(b"RIFF") and len(header) >= 12 and header[8:12] == b"WEBP":
+        return "WebP"
+
+    # AVIF / HEIC: ftyp box
+    if len(header) >= 12 and header[4:8] == b"ftyp":
+        brand = header[8:12]
+        if brand in (b"avif", b"avis", b"av02"):
+            return "AVIF"
+        if brand in (b"heic", b"heix", b"hevc", b"hevx"):
+            return "HEIC"
+
+    return None
+
+
+def is_image_file(path: Path | str) -> bool:
+    """检测文件是否为图片（基于 magic bytes + 扩展名双重检查）"""
+    p = Path(path)
+    if not p.is_file():
+        return False
+
+    # 扩展名快速筛选
+    ext = p.suffix.lower()
+    image_exts = {
+        ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp",
+        ".ico", ".tiff", ".tif", ".avif", ".heic", ".heif",
+        ".svg", ".raw", ".psd", ".ai",
+    }
+    ext_match = ext in image_exts
+
+    # magic bytes 检测
+    magic = _check_magic(p)
+    if magic:
+        return True
+
+    # 扩展名匹配但 magic 未识别 → 仍可能是图片
+    if ext_match:
+        return True
+
+    return False
+
+
+def check_not_image(path: Path | str) -> None:
+    """检查文件是否为图片，是则抛出 ValueError"""
+    if is_image_file(path):
+        fmt = _check_magic(path) or Path(path).suffix[1:].upper() or "图片"
+        msg = (
+            f"不支持图片文件（{fmt}），仅支持纯文本文件。"
+            f"请使用 .txt 或源代码文件。"
+        )
+        raise ValueError(msg)

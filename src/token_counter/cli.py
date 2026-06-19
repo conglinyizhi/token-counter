@@ -202,6 +202,18 @@ def main() -> None:
         print("错误: 没有指定模型。请使用 --models 参数或编辑配置文件。", file=sys.stderr)
         sys.exit(1)
 
+    # ── 文件校验 ──
+    if args.file:
+        from .utils import check_not_image
+        try:
+            check_not_image(args.file)
+        except ValueError as e:
+            if args.server_json:
+                _print_json_error(str(e))
+                sys.exit(0)
+            print(f"错误: {e}", file=sys.stderr)
+            sys.exit(1)
+
     # ── 获取输入文本 ──
     input_text = _get_input(args.text, args.file)
     if not input_text:
@@ -353,6 +365,8 @@ def _run_files_mode(
     read_errors: list[str] = []
     for fpath in file_list:
         try:
+            from .utils import check_not_image
+            check_not_image(fpath)
             texts[fpath] = Path(fpath).read_text(encoding="utf-8")
         except Exception as e:
             read_errors.append(f"{fpath}: {e}")
