@@ -9,15 +9,27 @@ _cache: dict[str, dict[str, str]] | None = None
 
 
 def _get_locale() -> str:
-    """从环境变量获取用户语言，默认英文"""
-    lang = (
+    """检测用户语言环境（跨平台，Windows/Linux/macOS）"""
+    import locale
+
+    # 环境变量优先（可手动覆盖）
+    override = (
         os.environ.get("LANGUAGE")
         or os.environ.get("LC_ALL")
         or os.environ.get("LANG")
-        or ""
-    ).lower()
+    )
+    if override:
+        raw = override.lower()
+    else:
+        # 从系统区域设置检测（Windows 友好）
+        try:
+            raw, _ = locale.getdefaultlocale()
+            raw = (raw or "").lower()
+        except Exception:
+            raw = ""
+
     # zh_CN.UTF-8, zh-Hans-CN, zh 等
-    if lang.startswith("zh"):
+    if raw.startswith("zh"):
         return "zh_CN"
     return "en"
 
