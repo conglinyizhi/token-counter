@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "token-counter"
 version = "0.1.0"
 description = "多模型 Token 计数工具 — 计算文本在不同 HuggingFace 分词器下的 token 数量"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 authors = [
     { name = "token-counter contributors" },
@@ -26,3 +26,6 @@ packages = ["src/token_counter"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/token_counter"]
+include = [
+    "/src/token_counter/i18n/*.toml",
+]

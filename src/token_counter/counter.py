@@ -24,18 +24,12 @@ class TokenizerNotFoundError(RuntimeError):
         self.download_id = download_id
 
 
-_HINTS_DIR = Path(__file__).parent / "hints"
+from .i18n import get as _t
 
 def _load_hint(name: str, **kwargs: str) -> str:
-    """从 hints 目录加载提示文件并格式化"""
-    path = _HINTS_DIR / name
-    if not path.exists():
-        return f"[提示文件 {path} 不存在]"
-    with open(path, "r", encoding="utf-8") as f:
-        text = f.read().rstrip("\n")
-    if kwargs:
-        text = text.format(**kwargs)
-    return text
+    """从 i18n 系统加载翻译文本"""
+    stem = name.rsplit(".", 1)[0] if "." in name else name
+    return _t(stem, **kwargs)
 
 
 

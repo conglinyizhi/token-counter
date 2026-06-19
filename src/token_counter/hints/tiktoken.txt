@@ -1,4 +1,0 @@
-🔧 TikToken 格式模型，请手动下载对应文件：
-     ① https://huggingface.co/{mid}/resolve/main/tiktoken.model
-     ② https://huggingface.co/{mid}/resolve/main/tokenizer_config.json
-     → 保存到 {cache_dir}/

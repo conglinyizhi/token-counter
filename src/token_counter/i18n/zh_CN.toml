@@ -1,0 +1,30 @@
+"401" = '''
+🔑 此模型需要登录 HuggingFace 并签署使用协议后才能下载。
+🔧 解决方案：
+     ① 访问 https://huggingface.co/{mid} → 点 "Agree and access repository"
+     ② 生成 Access Token → https://huggingface.co/settings/tokens
+     ③ 使用 token 下载：
+        wget --header='Authorization: Bearer YOUR_TOKEN' \
+          https://huggingface.co/{mid}/resolve/main/tokenizer.json
+     ④ 保存到 {cache}
+🌐 或使用镜像站（export HF_ENDPOINT=https://hf-mirror.com）绕过登录限制
+'''
+
+download_failed = '''
+🔧 请手动下载 tokenizer.json：
+     https://huggingface.co/{mid}/resolve/main/tokenizer.json
+     → 保存到 {cache}
+'''
+
+offline = '''
+🔧 如需离线部署，请手动下载 tokenizer.json：
+     https://huggingface.co/{mid}/resolve/main/tokenizer.json
+     → 保存到 {cache}
+'''
+
+tiktoken = '''
+🔧 TikToken 格式模型，请手动下载对应文件：
+     ① https://huggingface.co/{mid}/resolve/main/tiktoken.model
+     ② https://huggingface.co/{mid}/resolve/main/tokenizer_config.json
+     → 保存到 {cache_dir}/
+'''

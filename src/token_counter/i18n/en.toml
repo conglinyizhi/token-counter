@@ -1,0 +1,30 @@
+"401" = '''
+🔑 This model requires logging in to HuggingFace and signing the usage agreement.
+🔧 Solutions:
+     ① Visit https://huggingface.co/{mid} and click "Agree and access repository"
+     ② Generate Access Token → https://huggingface.co/settings/tokens
+     ③ Download with token:
+        wget --header='Authorization: Bearer YOUR_TOKEN' \
+          https://huggingface.co/{mid}/resolve/main/tokenizer.json
+     ④ Save to {cache}
+🌐 Or use a mirror site (export HF_ENDPOINT=https://hf-mirror.com) to bypass login
+'''
+
+download_failed = '''
+🔧 Please manually download tokenizer.json:
+     https://huggingface.co/{mid}/resolve/main/tokenizer.json
+     → Save to {cache}
+'''
+
+offline = '''
+🔧 For offline deployment, manually download tokenizer.json:
+     https://huggingface.co/{mid}/resolve/main/tokenizer.json
+     → Save to {cache}
+'''
+
+tiktoken = '''
+🔧 TikToken-format model, manually download:
+     ① https://huggingface.co/{mid}/resolve/main/tiktoken.model
+     ② https://huggingface.co/{mid}/resolve/main/tokenizer_config.json
+     → Save to {cache_dir}/
+'''

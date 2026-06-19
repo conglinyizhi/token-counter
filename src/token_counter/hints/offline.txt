@@ -1,3 +1,0 @@
-🔧 如需离线部署，请手动下载 tokenizer.json：
-     https://huggingface.co/{mid}/resolve/main/tokenizer.json
-     → 保存到 {cache}
