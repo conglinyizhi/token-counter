@@ -138,3 +138,108 @@ def _truncate(s: str, max_len: int) -> str:
     if len(s) <= max_len:
         return s
     return s[: max_len - 3] + "..."
+
+
+# ── 多文件模式 ──────────────────────────────────────────────
+
+def print_file_matrix(
+    file_results: dict[str, list[Result]],
+    file_order: list[str],
+    no_color: bool = False,
+) -> None:
+    """多文件矩阵表格：模型 × 文件"""
+    from rich.console import Console
+    from rich.table import Table
+
+    console = Console(no_color=no_color)
+
+    # 提取模型名（所有文件共用同一组模型）
+    first_results = file_results[file_order[0]] if file_order else []
+    model_names = [r.model_name for r in first_results]
+
+    # 统计信息
+    total_models = len(model_names)
+    total_files = len(file_order)
+    console.print(f"多文件对比: {total_files} 个文件 × {total_models} 个模型\n")
+
+    # 构建表格
+    table = Table(show_header=True, header_style="bold cyan")
+    table.add_column("模型", min_width=20)
+
+    for fname in file_order:
+        short = _truncate(fname, 30)
+        table.add_column(short, justify="right", min_width=8)
+
+    # 添加"极差"列（最大值 - 最小值）
+    if total_files > 1:
+        table.add_column("极差", justify="right", min_width=8)
+
+    for midx, mname in enumerate(model_names):
+        row = [mname]
+        values: list[int] = []
+        for fname in file_order:
+            results = file_results[fname]
+            r = results[midx] if midx < len(results) else None
+            if r and not r.error:
+                values.append(r.token_count)
+                row.append(str(r.token_count))
+            elif r and r.error:
+                row.append("[red]ERR[/red]")
+            else:
+                row.append("-")
+
+        if total_files > 1 and values:
+            rng = max(values) - min(values)
+            row.append(str(rng))
+        elif total_files > 1:
+            row.append("-")
+
+        table.add_row(*row)
+
+    console.print(table)
+
+
+def print_file_matrix_json(
+    file_results: dict[str, list[Result]],
+    file_order: list[str],
+) -> None:
+    """多文件 JSON 输出"""
+    first_results = file_results[file_order[0]] if file_order else []
+    model_names = [r.model_name for r in first_results]
+
+    models_data: list[dict] = []
+    for midx, mname in enumerate(model_names):
+        entry: dict = {"name": mname, "results": {}}
+        for fname in file_order:
+            results = file_results[fname]
+            r = results[midx] if midx < len(results) else None
+            if r and not r.error:
+                entry["results"][fname] = r.token_count
+            elif r and r.error:
+                entry["results"][fname] = {"error": r.error}
+            else:
+                entry["results"][fname] = None
+        models_data.append(entry)
+
+    output = {
+        "files": file_order,
+        "models": models_data,
+        "error": "OK",
+    }
+    print(json.dumps(output, separators=(",", ":"), ensure_ascii=False))
+
+
+def _print_file_matrix_json(
+    file_results: dict[str, list[Result]],
+    file_order: list[str],
+) -> None:
+    """多文件 JSON 输出（--server-json 模式，带全局错误捕获）"""
+    try:
+        print_file_matrix_json(file_results, file_order)
+    except Exception as e:
+        output = {
+            "files": file_order,
+            "models": [],
+            "error": str(e),
+        }
+        print(json.dumps(output, separators=(",", ":"), ensure_ascii=False))

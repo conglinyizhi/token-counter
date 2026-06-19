@@ -39,6 +39,8 @@ def build_parser() -> argparse.ArgumentParser:
     # ── 输入 ──
     parser.add_argument("--text", "-t", default="", help="要计数的文本")
     parser.add_argument("--file", "-f", default="", help="包含文本的文件路径")
+    parser.add_argument("--files", default="",
+                        help="逗号分隔的多个文件路径（对比模型在不同文件间的 token 差异）")
 
     # ── 模型 ──
     parser.add_argument("--models", "-m", default="",
@@ -156,16 +158,10 @@ def main() -> None:
                 print(f"  {i+1}. {m.name}")
         return
 
-    # ── 获取输入文本 ──
-    input_text = _get_input(args.text, args.file)
-    if not input_text:
-        if args.server_json:
-            _print_json_error("请提供文本（--text, --file 或通过 stdin 输入）")
-            sys.exit(0)
-        print("错误: 请提供文本（--text, --file 或通过 stdin 输入）", file=sys.stderr)
-        print()
-        parser.print_help()
-        sys.exit(1)
+    # ── 代理 ──
+    proxy_list: list[str] = []
+    if args.proxy:
+        proxy_list = resolve_proxy_candidates(args.proxy)
 
     # ── 解析模型列表 ──
     models: list[ModelEntry] = []
@@ -193,7 +189,29 @@ def main() -> None:
             else:
                 models.append(ModelEntry(name=f"Ex:{entry}"))
 
+    # ── 多文件模式 ──
+    if args.files:
+        file_list = [f.strip() for f in args.files.split(",") if f.strip()]
+        _run_files_mode(args, file_list, models, proxy_list, cache_dir)
+        return
+
     if not models:
+        if args.server_json:
+            _print_json_error("没有指定模型。请使用 --models 参数或编辑配置文件。")
+            sys.exit(0)
+        print("错误: 没有指定模型。请使用 --models 参数或编辑配置文件。", file=sys.stderr)
+        sys.exit(1)
+
+    # ── 获取输入文本 ──
+    input_text = _get_input(args.text, args.file)
+    if not input_text:
+        if args.server_json:
+            _print_json_error("请提供文本（--text, --file 或通过 stdin 输入）")
+            sys.exit(0)
+        print("错误: 请提供文本（--text, --file 或通过 stdin 输入）", file=sys.stderr)
+        print()
+        parser.print_help()
+        sys.exit(1)
         if args.server_json:
             _print_json_error("没有指定模型。请使用 --models 参数或编辑配置文件。")
             sys.exit(0)
@@ -316,3 +334,59 @@ def _run_json_mode(
         _print_json_compact(results, input_text)
     except Exception as e:
         _print_json_error(str(e))
+
+
+def _run_files_mode(
+    args: argparse.Namespace,
+    file_list: list[str],
+    models: list,
+    proxy_list: list[str],
+    cache_dir: str,
+) -> None:
+    """多文件模式：对比模型在不同文件间的 token 差异"""
+    from pathlib import Path
+    from .models import Result
+    from .output import print_file_matrix, print_file_matrix_json
+
+    # 读取所有文件内容
+    texts: dict[str, str] = {}
+    read_errors: list[str] = []
+    for fpath in file_list:
+        try:
+            texts[fpath] = Path(fpath).read_text(encoding="utf-8")
+        except Exception as e:
+            read_errors.append(f"{fpath}: {e}")
+
+    if not texts:
+        msg = "所有文件读取失败"
+        if read_errors:
+            msg += "\n" + "\n".join(f"  {e}" for e in read_errors)
+        if args.server_json:
+            _print_json_error(msg)
+        else:
+            print(f"错误: {msg}", file=sys.stderr)
+        return
+
+    if read_errors and not args.server_json:
+        print("警告: 部分文件读取失败:", file=sys.stderr)
+        for e in read_errors:
+            print(f"  {e}", file=sys.stderr)
+
+    # 对每个文件执行计数
+    file_results: dict[str, list[Result]] = {}
+    ct = TokenCounter(
+        cache_dir=str(cache_dir) if args.cache else None,
+        proxy_list=proxy_list or None,
+        jobs=args.jobs or 1,
+    )
+
+    for fname, content in texts.items():
+        results = ct.count_all(models, content)
+        ascending = not args.desc
+        sort_results(results, ascending=ascending, by=args.sort_by or "count")
+        file_results[fname] = results
+
+    if args.server_json:
+        print_file_matrix_json(file_results, list(texts.keys()))
+    else:
+        print_file_matrix(file_results, list(texts.keys()), no_color=args.no_color)
